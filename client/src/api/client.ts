@@ -20,6 +20,53 @@ import type {
 } from '@jaryan-madar/shared';
 import { LOCAL_NODE_CATALOG } from './localCatalog.ts';
 import { localEngine } from './localEngine.ts';
+import { DEFAULT_WORKER_URL, useSettingsStore } from '../store/settingsStore.ts';
+
+export interface WorkerHealthDTO {
+  ok: boolean;
+  service?: string;
+  hasApiKey?: boolean;
+  providers?: {
+    gemini?: boolean;
+    openaiCompatible?: boolean;
+  };
+  defaultModels?: {
+    gemini?: string;
+    openaiCompatible?: string;
+  };
+  availableGeminiModels?: string[];
+  compatBaseUrl?: string;
+  error?: string;
+}
+
+export function getEffectiveWorkerUrl(override?: string): string {
+  const raw = (override ?? useSettingsStore.getState().workerUrl ?? DEFAULT_WORKER_URL).trim();
+  return (raw || DEFAULT_WORKER_URL).replace(/\/+$/, '');
+}
+
+export async function checkWorkerHealth(override?: string): Promise<WorkerHealthDTO> {
+  const baseUrl = getEffectiveWorkerUrl(override);
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 5000);
+    const resp = await fetch(`${baseUrl}/health`, {
+      headers: { Accept: 'application/json' },
+      signal: controller.signal,
+    }).finally(() => clearTimeout(timer));
+
+    const text = await resp.text();
+    if (!resp.ok) {
+      return { ok: false, error: sanitizeErrorMessage(text, resp.status) };
+    }
+    const json = JSON.parse(text) as WorkerHealthDTO;
+    return json?.ok ? json : { ok: false, error: 'Invalid Worker health response' };
+  } catch (err) {
+    return {
+      ok: false,
+      error: err instanceof Error ? err.message : 'Unable to reach Cloudflare Worker',
+    };
+  }
+}
 
 let runtimeMode: RuntimeMode = 'backend';
 let detectionPromise: Promise<RuntimeMode> | null = null;
@@ -331,8 +378,27 @@ export const api = {
     return request<{ deleted: boolean }>(`/api/kv/${encodeURIComponent(key)}`, { method: 'DELETE' });
   },
 
-  async getAISettings() {
-    if ((await ensureMode()) === 'local') return { settings: LOCAL_AI_SETTINGS };
+  async getAISettings(): Promise<{ settings: AISettingsPublicDTO; workerHealth?: WorkerHealthDTO }> {
+    if ((await ensureMode()) === 'local') {
+      const store = useSettingsStore.getState();
+      const health = await checkWorkerHealth();
+      const settings: AISettingsPublicDTO = {
+        ...LOCAL_AI_SETTINGS,
+        provider: store.aiProvider || 'gemini',
+        geminiModel: store.aiGeminiModel || health.defaultModels?.gemini || 'gemini-3.1-flash-lite',
+        geminiKeyConfigured: Boolean(health.providers?.gemini),
+        geminiKeySource: health.providers?.gemini ? 'env' : 'none',
+        compatBaseUrl: store.aiCompatBaseUrl || health.compatBaseUrl || 'https://api.openai.com/v1',
+        compatModel: store.aiCompatModel || health.defaultModels?.openaiCompatible || 'gpt-4o-mini',
+        compatKeyConfigured: Boolean(health.providers?.openaiCompatible),
+        compatKeySource: health.providers?.openaiCompatible ? 'env' : 'none',
+        availableGeminiModels:
+          health.availableGeminiModels && health.availableGeminiModels.length > 0
+            ? health.availableGeminiModels
+            : LOCAL_AI_SETTINGS.availableGeminiModels,
+      };
+      return { settings, workerHealth: health };
+    }
     return request<{ settings: AISettingsPublicDTO }>('/api/settings/ai');
   },
 
@@ -343,15 +409,21 @@ export const api = {
     compatBaseUrl?: string;
     compatModel?: string;
     compatApiKey?: string | null;
-  }) {
+    workerUrl?: string;
+  }): Promise<{ settings: AISettingsPublicDTO; workerHealth?: WorkerHealthDTO }> {
     if ((await ensureMode()) === 'local') {
-      return {
-        settings: {
-          ...LOCAL_AI_SETTINGS,
-          provider: payload.provider || LOCAL_AI_SETTINGS.provider,
-          geminiModel: payload.geminiModel || LOCAL_AI_SETTINGS.geminiModel,
-        },
-      };
+      const store = useSettingsStore.getState();
+      if (typeof payload.workerUrl === 'string' && payload.workerUrl.trim()) {
+        store.setWorkerUrl(payload.workerUrl);
+      }
+      store.setAiPrefs({
+        ...(payload.provider ? { aiProvider: payload.provider } : {}),
+        ...(payload.geminiModel ? { aiGeminiModel: payload.geminiModel } : {}),
+        ...(payload.compatBaseUrl ? { aiCompatBaseUrl: payload.compatBaseUrl } : {}),
+        ...(payload.compatModel ? { aiCompatModel: payload.compatModel } : {}),
+      });
+      const updated = await this.getAISettings();
+      return updated;
     }
     return request<{ settings: AISettingsPublicDTO }>('/api/settings/ai', {
       method: 'PUT',
@@ -364,19 +436,38 @@ export const api = {
     model?: string;
     apiKey?: string;
     baseUrl?: string;
+    workerUrl?: string;
   }) {
     if ((await ensureMode()) === 'local') {
-      return {
-        result: {
-          ok: false,
-          provider: payload?.provider || 'gemini',
-          model: payload?.model || 'gemini-3.1-flash-lite',
-          latencyMs: 0,
-          errorKind: 'config' as const,
-          messageFa: 'برای تست واقعی اتصال هوش مصنوعی، سرور Node.js باید در حال اجرا باشد.',
-          messageEn: 'Start the Node.js backend server to test live AI API connections.',
-        },
-      };
+      const store = useSettingsStore.getState();
+      const base = getEffectiveWorkerUrl(payload?.workerUrl);
+      const provider = payload?.provider || store.aiProvider || 'gemini';
+      const model =
+        payload?.model?.trim() ||
+        (provider === 'gemini' ? store.aiGeminiModel : store.aiCompatModel);
+      try {
+        return await request<{ result: AITestResultDTO }>(`${base}/api/ai/test`, {
+          method: 'POST',
+          body: JSON.stringify({
+            provider,
+            model,
+            apiKey: payload?.apiKey,
+            baseUrl: payload?.baseUrl || (provider === 'openai_compatible' ? store.aiCompatBaseUrl : undefined),
+          }),
+        });
+      } catch (err) {
+        return {
+          result: {
+            ok: false,
+            provider,
+            model,
+            latencyMs: 0,
+            errorKind: 'network' as const,
+            messageFa: `خطا در ارتباط با Cloudflare Worker (${base}): ${err instanceof Error ? err.message : 'Network error'}`,
+            messageEn: `Failed to reach Cloudflare Worker (${base}): ${err instanceof Error ? err.message : 'Network error'}`,
+          },
+        };
+      }
     }
     return request<{ result: AITestResultDTO }>('/api/settings/ai/test', {
       method: 'POST',
@@ -384,20 +475,49 @@ export const api = {
     });
   },
 
+  async chatWithAI(payload: {
+    prompt?: string;
+    messages?: Array<{ role: 'system' | 'user' | 'assistant'; content: string }>;
+    systemPrompt?: string;
+    provider?: AIProviderType;
+    model?: string;
+    temperature?: number;
+  }) {
+    const store = useSettingsStore.getState();
+    const base = getEffectiveWorkerUrl();
+    const provider = payload.provider || store.aiProvider || 'gemini';
+    const model =
+      payload.model || (provider === 'gemini' ? store.aiGeminiModel : store.aiCompatModel);
+    return request<{ ok: boolean; text: string; provider: AIProviderType; model: string; latencyMs: number }>(
+      `${base}/api/ai/chat`,
+      {
+        method: 'POST',
+        body: JSON.stringify({ ...payload, provider, model }),
+      }
+    );
+  },
+
   async buildWorkflowWithAI(prompt: string, language: Language) {
     if ((await ensureMode()) === 'local') {
-      return {
-        result: {
-          nodes: [],
-          edges: [],
-          warning:
-            language === 'fa'
-              ? 'در پیش‌نمایش استاتیک GitHub Pages سرور هوش مصنوعی متصل نیست. می‌توانید از بوم طراحی یا نمونه‌های آماده استفاده کنید.'
-              : 'AI Architect requires the running Node.js backend. Use the Canvas Editor or starter templates in Local Mode.',
-          explanation: '',
-          limitations: [],
-        } as AIBuildWorkflowResponseDTO,
-      };
+      const store = useSettingsStore.getState();
+      const base = getEffectiveWorkerUrl();
+      const safeCreds = localEngine.listCredentials().map((c) => ({
+        id: c.id,
+        name: c.name,
+        type: c.type,
+      }));
+      return request<{ result: AIBuildWorkflowResponseDTO }>(`${base}/api/ai/build-workflow`, {
+        method: 'POST',
+        body: JSON.stringify({
+          prompt,
+          language,
+          provider: store.aiProvider,
+          model: store.aiProvider === 'gemini' ? store.aiGeminiModel : store.aiCompatModel,
+          baseUrl: store.aiProvider === 'openai_compatible' ? store.aiCompatBaseUrl : undefined,
+          catalog: LOCAL_NODE_CATALOG,
+          credentials: safeCreds,
+        }),
+      });
     }
     return request<{ result: AIBuildWorkflowResponseDTO }>('/api/ai/build-workflow', {
       method: 'POST',
@@ -415,16 +535,17 @@ export const api = {
     language: Language;
   }) {
     if ((await ensureMode()) === 'local') {
-      return {
-        diagnosis: {
-          summary:
-            payload.language === 'fa'
-              ? 'تشخیص هوشمند خطا نیازمند سرور Node.js متصل است.'
-              : 'AI Error Diagnosis requires the connected Node.js backend.',
-          rootCause: payload.errorMessage || 'Local mode preview',
-          steps: [],
-        } as AIDiagnosisResponseDTO,
-      };
+      const store = useSettingsStore.getState();
+      const base = getEffectiveWorkerUrl();
+      return request<{ diagnosis: AIDiagnosisResponseDTO }>(`${base}/api/ai/diagnose-error`, {
+        method: 'POST',
+        body: JSON.stringify({
+          ...payload,
+          provider: store.aiProvider,
+          model: store.aiProvider === 'gemini' ? store.aiGeminiModel : store.aiCompatModel,
+          baseUrl: store.aiProvider === 'openai_compatible' ? store.aiCompatBaseUrl : undefined,
+        }),
+      });
     }
     return request<{ diagnosis: AIDiagnosisResponseDTO }>('/api/ai/diagnose-error', {
       method: 'POST',

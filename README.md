@@ -1,6 +1,6 @@
 # جریان مدار (Jaryan Madar)
 
-**پلتفرم خودکارسازی گردش‌کار دوزبانه (فارسی RTL / انگلیسی LTR)** با معماری ماژولار، موتور اجرای واقعی سمت سرور (`Node.js` + `TypeScript`)، رمزنگاری امن `AES-256-GCM`، جریان زنده رویدادها (`SSE`)، طراحی اختصاصی **Matte Obsidian Tactile Studio** و سازنده هوشمند گردش‌کار.
+**پلتفرم خودکارسازی گردش‌کار دوزبانه (فارسی RTL / انگلیسی LTR)** با معماری کاملاً بدون سرور (**GitHub Pages** + **Cloudflare Workers AI Proxy**)، انیمیشن‌های ترتیبی «سیم برق و لامپ»، طراحی اختصاصی **Matte Obsidian Tactile Studio**، افکت‌های صوتی Web Audio و سازنده هوشمند گردش‌کار.
 
 ---
 
@@ -134,38 +134,46 @@ npm run test:e2e
 
 ---
 
-## استقرار زنده (Deploy)
+## استقرار کاملاً بدون سرور (GitHub Pages + Cloudflare Workers)
 
-### ۱. استقرار یک‌کلیکی روی Render
-این مخزن شامل فایل آماده [`render.yaml`](./render.yaml) و [`Dockerfile`](./Dockerfile) برای اجرای کامل بک‌اند (`Node.js` + `Express` + `SQLite`) و فرانت‌اند (`React` / `Vite`) روی یک سرویس است:
+نسخه تولیدی **جریان مدار** بدون نیاز به سرور Node.js یا Render و با معماری کاملاً سبک **Serverless** اجرا می‌شود:
 
-[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/Dictator-D/jaryan-madar)
+### ۱. فرانت‌اند روی GitHub Pages
+- آدرس زنده: **https://dictator-d.github.io/jaryan-madar/**
+- با هر `push` روی شاخه `main`، گردش‌کار [`.github/workflows/deploy-pages.yml`](./.github/workflows/deploy-pages.yml) به‌صورت خودکار بیلد `client/` را منتشر می‌کند.
+- تمام گردش‌کارها، تاریخچه اجراها و حافظه KV در حالت بدون سرور داخل مرورگر (`localStorage`) ذخیره و با انیمیشن ترتیبی اجرا می‌شوند.
 
-- متغیر `VAULT_MASTER_KEY` به‌صورت خودکار توسط Render تولید می‌شود (`generateValue: true`) و سرور از آن کلید ۳۲ بایتی `AES-256-GCM` مشتق می‌کند.
-- برای ماندگاری دائم فایل `SQLite` پس از Restart یا Redeploy، پلن سرویس را به `Starter` تغییر داده و بخش `disk` در `render.yaml` را فعال کنید.
+### ۲. پراکسی امن هوش مصنوعی روی Cloudflare Workers
+فایل‌های Worker در پوشه [`worker/`](./worker) قرار دارند و هیچ کلیدی در کد یا Git ذخیره نمی‌شود:
+- آدرس زنده Worker: **`https://jaryan-madar-worker.hh09981960321.workers.dev`**
+- مسیرهای فعال:
+  - `GET /health` — بررسی وضعیت سرویس و فعال بودن کلیدها (`hasApiKey`)
+  - `POST /api/ai/test` (و `/api/settings/ai/test`) — تست زنده اتصال و تشخیص خطا
+  - `POST /api/ai/chat` (و `/api/chat`) — پراکسی گفتگو و تکمیل متن (Gemini و OpenAI-compatible)
+  - `POST /api/ai/build-workflow` — معمار هوشمند گردش‌کار
+  - `POST /api/ai/diagnose-error` — عیب‌یابی هوشمند خطا (با پاکسازی خودکار اسرار)
 
-### ۲. اجرا با Docker روی هر سرور یا VPS
+#### ثبت کلیدهای API به‌صورت Secret در Cloudflare:
 ```bash
-docker build -t jaryan-madar .
-docker run -d --name jaryan-madar \
-  -p 3001:3001 \
-  -e NODE_ENV=production \
-  -e VAULT_MASTER_KEY="$(node -e "console.log(require('crypto').randomBytes(32).toString('hex'))")" \
-  -v jaryan_madar_data:/app/data \
-  jaryan-madar
+cd worker
+npx wrangler secret put GEMINI_API_KEY
+# اختیاری برای API سازگار با OpenAI:
+npx wrangler secret put OPENAI_API_KEY
 ```
 
-### ۳. اتصال پایگاه داده Supabase (PostgreSQL)
-برای ذخیره‌سازی ماندگار ابری (workflows، کلیدهای رمزنگاری‌شده، تاریخچه، KV و سشن‌های مرورگر مجازی):
-1. یک پروژه در Supabase بسازید و محتوای فایل [`supabase/schema.sql`](./supabase/schema.sql) را در **SQL Editor** اجرا کنید.
-2. دو متغیر زیر را در محیط سرور (`.env` یا داشبورد Render/Docker) قرار دهید:
-   - `SUPABASE_URL`
-   - `SUPABASE_SERVICE_ROLE_KEY` *(فقط روی بک‌اند؛ هرگز در مرورگر یا گیت قرار ندهید)*
-3. در صورت تنظیم نبودن این دو متغیر، سرور به‌صورت خودکار روی `SQLite` محلی اجرا می‌شود.
+#### استقرار مجدد Worker (در صورت ویرایش):
+```bash
+cd worker
+npm install
+npx wrangler deploy
+```
+
+> سیاست CORS در Worker فقط برای `https://dictator-d.github.io` و `http://localhost:*` باز است.
 
 ---
 
 ## امنیت
 
 - فایل‌های `.env`، دیتابیس‌های `*.db` / `*.sqlite` و پوشه‌های `data/`، `dist/` و `node_modules/` در `.gitignore` مسدود شده‌اند.
-- هنگام Export یا ارسال خطا به AI تمام توکن‌ها و کلیدهای حساس به‌صورت خودکار با `scrubService` پاکسازی می‌شوند.
+- کلیدهای هوش مصنوعی **فقط** در Cloudflare Worker Secrets نگهداری می‌شوند و هرگز در مرورگر، `localStorage` یا مخزن Git ذخیره نمی‌شوند.
+- هنگام Export یا ارسال خطا به AI، تمام توکن‌ها و کلیدهای حساس به‌صورت خودکار پاکسازی می‌شوند.

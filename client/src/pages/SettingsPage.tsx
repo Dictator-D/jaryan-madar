@@ -1,7 +1,10 @@
 import { useEffect, useState } from 'react';
 import {
+  Check,
   CheckCircle2,
+  Copy,
   Database,
+  Globe,
   Languages,
   Loader2,
   PlugZap,
@@ -18,9 +21,9 @@ import type {
   AITestResultDTO,
   KvEntryDTO,
 } from '@jaryan-madar/shared';
-import { api } from '../api/client.ts';
+import { api, checkWorkerHealth, type WorkerHealthDTO } from '../api/client.ts';
 import { useUIStore } from '../store/uiStore.ts';
-import { useSettingsStore } from '../store/settingsStore.ts';
+import { DEFAULT_WORKER_URL, useSettingsStore } from '../store/settingsStore.ts';
 import { useI18n } from '../i18n/index.ts';
 import { playGlassTick } from '../utils/sound.ts';
 import { TopHeader } from '../components/layout/TopHeader.tsx';
@@ -31,14 +34,19 @@ export function SettingsPage() {
   const pushToast = useUIStore((s) => s.pushToast);
   const soundEnabled = useSettingsStore((s) => s.soundEnabled);
   const toggleSound = useSettingsStore((s) => s.toggleSound);
+  const storedWorkerUrl = useSettingsStore((s) => s.workerUrl);
 
   const [aiSettings, setAiSettings] = useState<AISettingsPublicDTO | null>(null);
+  const [workerUrl, setWorkerUrl] = useState(storedWorkerUrl || DEFAULT_WORKER_URL);
+  const [workerHealth, setWorkerHealth] = useState<WorkerHealthDTO | null>(null);
+  const [checkingWorker, setCheckingWorker] = useState(false);
+  const [copiedCmd, setCopiedCmd] = useState(false);
   const [provider, setProvider] = useState<AIProviderType>('gemini');
   const [geminiModel, setGeminiModel] = useState('gemini-3.1-flash-lite');
   const [geminiCustomModel, setGeminiCustomModel] = useState('');
   const [geminiApiKey, setGeminiApiKey] = useState('');
-  const [compatBaseUrl, setCompatBaseUrl] = useState('');
-  const [compatModel, setCompatModel] = useState('');
+  const [compatBaseUrl, setCompatBaseUrl] = useState('https://api.openai.com/v1');
+  const [compatModel, setCompatModel] = useState('gpt-4o-mini');
   const [compatApiKey, setCompatApiKey] = useState('');
   const [savingAi, setSavingAi] = useState(false);
   const [testingAi, setTestingAi] = useState(false);
@@ -47,6 +55,17 @@ export function SettingsPage() {
   const [kvEntries, setKvEntries] = useState<KvEntryDTO[]>([]);
   const [kvKey, setKvKey] = useState('');
   const [kvVal, setKvVal] = useState('');
+
+  const verifyWorker = async (targetUrl?: string) => {
+    setCheckingWorker(true);
+    try {
+      const h = await checkWorkerHealth(targetUrl);
+      setWorkerHealth(h);
+      return h;
+    } finally {
+      setCheckingWorker(false);
+    }
+  };
 
   const loadAll = async () => {
     try {
@@ -57,6 +76,11 @@ export function SettingsPage() {
       setCompatBaseUrl(sRes.settings.compatBaseUrl);
       setCompatModel(sRes.settings.compatModel);
       setKvEntries(kvRes.entries);
+      if ('workerHealth' in sRes && sRes.workerHealth) {
+        setWorkerHealth(sRes.workerHealth);
+      } else {
+        void verifyWorker();
+      }
     } catch (err) {
       pushToast('error', err instanceof Error ? err.message : 'Failed to load settings');
     }
@@ -72,7 +96,10 @@ export function SettingsPage() {
   const handleSaveAi = async () => {
     setSavingAi(true);
     try {
+      const cleanWorkerUrl = (workerUrl.trim() || DEFAULT_WORKER_URL).replace(/\/+$/, '');
+      setWorkerUrl(cleanWorkerUrl);
       const res = await api.updateAISettings({
+        workerUrl: cleanWorkerUrl,
         provider,
         geminiModel: effectiveGeminiModel,
         ...(geminiApiKey.trim() ? { geminiApiKey: geminiApiKey.trim() } : {}),
@@ -81,9 +108,20 @@ export function SettingsPage() {
         ...(compatApiKey.trim() ? { compatApiKey: compatApiKey.trim() } : {}),
       });
       setAiSettings(res.settings);
-      setGeminiApiKey('');
-      setCompatApiKey('');
-      pushToast('success', t.common.saved);
+      const health = 'workerHealth' in res && res.workerHealth
+        ? res.workerHealth
+        : await verifyWorker(cleanWorkerUrl);
+      setWorkerHealth(health);
+      pushToast(
+        health.ok ? 'success' : 'info',
+        health.ok
+          ? lang === 'fa'
+            ? 'تنظیمات ذخیره شد و ارتباط با Worker تأیید گردید.'
+            : 'Settings saved and Worker health verified.'
+          : lang === 'fa'
+            ? 'تنظیمات ذخیره شد، اما دسترسی به Worker برقرار نشد.'
+            : 'Settings saved, but Worker could not be reached.'
+      );
     } catch (err) {
       pushToast('error', err instanceof Error ? err.message : 'Save failed');
     } finally {
@@ -107,7 +145,10 @@ export function SettingsPage() {
     setTestingAi(true);
     setTestResult(null);
     try {
+      const cleanWorkerUrl = (workerUrl.trim() || DEFAULT_WORKER_URL).replace(/\/+$/, '');
+      useSettingsStore.getState().setWorkerUrl(cleanWorkerUrl);
       const res = await api.testAIConnection({
+        workerUrl: cleanWorkerUrl,
         provider,
         model: provider === 'gemini' ? effectiveGeminiModel : compatModel.trim(),
         apiKey:
@@ -121,6 +162,21 @@ export function SettingsPage() {
       pushToast('error', err instanceof Error ? err.message : 'Test failed');
     } finally {
       setTestingAi(false);
+    }
+  };
+
+  const secretCmd =
+    provider === 'gemini'
+      ? 'cd worker && npx wrangler secret put GEMINI_API_KEY'
+      : 'cd worker && npx wrangler secret put OPENAI_API_KEY';
+
+  const handleCopyCmd = async () => {
+    try {
+      await navigator.clipboard.writeText(secretCmd);
+      setCopiedCmd(true);
+      setTimeout(() => setCopiedCmd(false), 1800);
+    } catch {
+      // ignore clipboard errors
     }
   };
 
@@ -224,6 +280,71 @@ export function SettingsPage() {
                 <h2 className="text-sm font-semibold text-[#F3F4F6]">{t.settings.aiSection}</h2>
                 <p className="text-xs text-[#9CA3AF] mt-0.5">{t.settings.aiDesc}</p>
               </div>
+            </div>
+
+            {/* Cloudflare Worker URL & Live Health Badge */}
+            <div className="p-3.5 rounded-[12px] bg-[#111318] border border-[#262A35] space-y-2.5">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <label className="flex items-center gap-1.5 text-xs font-medium text-[#F3F4F6]">
+                  <Globe size={14} strokeWidth={1.75} className="text-[#E85D3F]" />
+                  <span>{t.settings.workerUrlLabel}</span>
+                </label>
+                {checkingWorker ? (
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#222630] border border-[#3A4052] text-[10px] text-[#9CA3AF]">
+                    <Loader2 size={10} className="animate-spin" />
+                    ...
+                  </span>
+                ) : workerHealth?.ok ? (
+                  <span
+                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium border ${
+                      workerHealth.hasApiKey
+                        ? 'bg-[#2FB380]/14 border-[#2FB380]/35 text-[#2FB380]'
+                        : 'bg-[#D99B26]/14 border-[#D99B26]/35 text-[#D99B26]'
+                    }`}
+                  >
+                    <CheckCircle2 size={11} strokeWidth={2} />
+                    {workerHealth.hasApiKey ? t.settings.workerKeyReady : t.settings.workerKeyMissing}
+                  </span>
+                ) : workerHealth ? (
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#E05252]/14 border border-[#E05252]/35 text-[#E05252] text-[10px] font-medium">
+                    <AlertCircle size={11} strokeWidth={2} />
+                    {t.settings.workerUnreachable}
+                  </span>
+                ) : null}
+              </div>
+
+              <input
+                type="url"
+                dir="ltr"
+                value={workerUrl}
+                onChange={(e) => setWorkerUrl(e.target.value)}
+                placeholder={DEFAULT_WORKER_URL}
+                className="w-full h-10 px-3 rounded-[10px] bg-[#0C0D10] border border-[#262A35] focus:border-[#3A4052] text-xs font-mono-ltr text-[#F3F4F6]"
+              />
+              <p className="text-[11px] text-[#646B7D]">{t.settings.workerUrlDesc}</p>
+
+              {workerHealth?.ok && !workerHealth.hasApiKey && (
+                <div className="pt-1 space-y-1.5">
+                  <p className="text-[11px] text-[#9CA3AF]">{t.settings.workerSecretHint}</p>
+                  <div className="flex items-center justify-between gap-2 px-2.5 py-2 rounded-[8px] bg-[#0C0D10] border border-[#262A35]">
+                    <code dir="ltr" className="text-[11px] font-mono-ltr text-[#D99B26] truncate">
+                      {secretCmd}
+                    </code>
+                    <button
+                      type="button"
+                      onClick={() => void handleCopyCmd()}
+                      className="p-1 rounded-[6px] text-[#9CA3AF] hover:text-[#F3F4F6] hover:bg-[#222630] shrink-0"
+                      aria-label="Copy command"
+                    >
+                      {copiedCmd ? (
+                        <Check size={13} className="text-[#2FB380]" />
+                      ) : (
+                        <Copy size={13} />
+                      )}
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
 
             {/* Provider Selector */}

@@ -1,0 +1,16 @@
+{
+  "name": "jaryan-madar-worker",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Serverless AI API proxy for Jaryan Madar (GitHub Pages frontend)",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "secret:gemini": "wrangler secret put GEMINI_API_KEY",
+    "secret:openai": "wrangler secret put OPENAI_API_KEY"
+  },
+  "devDependencies": {
+    "wrangler": "^4.0.0"
+  }
+}

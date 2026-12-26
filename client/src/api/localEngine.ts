@@ -500,7 +500,7 @@ export const localEngine = {
           main: (task.items.length ? task.items : [{}]).map((it) => ({
             ...it,
             _simulatedNode: node.data.nodeType,
-            _note: 'Local preview mode — connect Node.js backend for real external execution.',
+            _note: 'Serverless local mode — configure Cloudflare Worker URL in Settings for live AI execution.',
           })),
         };
       }
