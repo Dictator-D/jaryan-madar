@@ -38,7 +38,11 @@ export function NodeConfigForm({ nodeId, meta, config }: NodeConfigFormProps) {
   const [latestCapture, setLatestCapture] = useState<unknown>(null);
 
   const liveWebhookUrl = webhookId
-    ? `${window.location.protocol}//${window.location.hostname}:3001/api/webhooks/${webhookId}`
+    ? `${
+        window.location.port === '5173'
+          ? `${window.location.protocol}//${window.location.hostname}:3001`
+          : window.location.origin
+      }/api/webhooks/${webhookId}`
     : '';
 
   const renderField = (field: NodeFieldSchema) => {

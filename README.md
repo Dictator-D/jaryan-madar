@@ -134,6 +134,29 @@ npm run test:e2e
 
 ---
 
+## استقرار زنده (Deploy)
+
+### ۱. استقرار یک‌کلیکی روی Render
+این مخزن شامل فایل آماده [`render.yaml`](./render.yaml) و [`Dockerfile`](./Dockerfile) برای اجرای کامل بک‌اند (`Node.js` + `Express` + `SQLite`) و فرانت‌اند (`React` / `Vite`) روی یک سرویس است:
+
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/Dictator-D/jaryan-madar)
+
+- متغیر `VAULT_MASTER_KEY` به‌صورت خودکار توسط Render تولید می‌شود (`generateValue: true`) و سرور از آن کلید ۳۲ بایتی `AES-256-GCM` مشتق می‌کند.
+- برای ماندگاری دائم فایل `SQLite` پس از Restart یا Redeploy، پلن سرویس را به `Starter` تغییر داده و بخش `disk` در `render.yaml` را فعال کنید.
+
+### ۲. اجرا با Docker روی هر سرور یا VPS
+```bash
+docker build -t jaryan-madar .
+docker run -d --name jaryan-madar \
+  -p 3001:3001 \
+  -e NODE_ENV=production \
+  -e VAULT_MASTER_KEY="$(node -e "console.log(require('crypto').randomBytes(32).toString('hex'))")" \
+  -v jaryan_madar_data:/app/data \
+  jaryan-madar
+```
+
+---
+
 ## امنیت
 
 - فایل‌های `.env`، دیتابیس‌های `*.db` / `*.sqlite` و پوشه‌های `data/`، `dist/` و `node_modules/` در `.gitignore` مسدود شده‌اند.
