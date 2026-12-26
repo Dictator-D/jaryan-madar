@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   Download,
   Languages,
@@ -11,6 +11,8 @@ import {
   Undo2,
   Upload,
 } from 'lucide-react';
+import type { RuntimeMode } from '@jaryan-madar/shared';
+import { getRuntimeMode, onRuntimeModeChange } from '../../api/client.ts';
 import { useUIStore } from '../../store/uiStore.ts';
 import { useCanvasStore } from '../../store/canvasStore.ts';
 import { useExecutionStore } from '../../store/executionStore.ts';
@@ -46,9 +48,12 @@ export function TopHeader({
   const undo = useCanvasStore((s) => s.undo);
   const redo = useCanvasStore((s) => s.redo);
   const isRunning = useExecutionStore((s) => s.isRunning);
-  const { t, toggleLanguage } = useI18n();
+  const { t, lang, toggleLanguage } = useI18n();
   const [editingTitle, setEditingTitle] = useState(false);
+  const [mode, setMode] = useState<RuntimeMode>(() => getRuntimeMode());
   const fileRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => onRuntimeModeChange(setMode), []);
 
   const isEditor = page === 'editor';
 
@@ -63,13 +68,13 @@ export function TopHeader({
   return (
     <header className="h-[52px] lg:h-[56px] shrink-0 bg-[#13151A] border-b border-[#262A35] px-3 lg:px-4 flex items-center justify-between gap-2 z-20">
       {/* Start side: brand on mobile + title / inline editable workflow name */}
-      <div className="flex items-center gap-2.5 min-w-0 flex-1">
-        <div className="lg:hidden">
+      <div className="flex items-center gap-2 min-w-0 flex-1">
+        <div className="lg:hidden shrink-0">
           <BrandMark size={26} />
         </div>
 
         {isEditor ? (
-          <div className="flex items-center gap-2 min-w-0">
+          <div className="flex items-center gap-1.5 min-w-0 flex-1">
             {editingTitle ? (
               <input
                 type="text"
@@ -78,13 +83,13 @@ export function TopHeader({
                 onChange={(e) => setMeta({ name: e.target.value })}
                 onBlur={() => setEditingTitle(false)}
                 onKeyDown={(e) => e.key === 'Enter' && setEditingTitle(false)}
-                className="h-8 px-2.5 rounded-[8px] bg-[#1A1D24] border border-[#3A4052] text-sm font-semibold text-[#F3F4F6] min-w-[140px] max-w-[260px]"
+                className="h-8 px-2.5 rounded-[8px] bg-[#1A1D24] border border-[#3A4052] text-sm font-semibold text-[#F3F4F6] w-full max-w-[260px]"
               />
             ) : (
               <button
                 type="button"
                 onClick={() => setEditingTitle(true)}
-                className="text-sm font-semibold text-[#F3F4F6] hover:text-white truncate max-w-[170px] sm:max-w-[280px] text-start px-1.5 py-1 rounded-[8px] hover:bg-[#222630] transition-colors"
+                className="text-sm font-semibold text-[#F3F4F6] hover:text-white truncate min-w-0 max-w-full sm:max-w-[280px] text-start px-1 py-1 rounded-[8px] hover:bg-[#222630] transition-colors"
               >
                 {workflowName}
               </button>
@@ -97,9 +102,16 @@ export function TopHeader({
             )}
           </div>
         ) : (
-          <span className="text-sm lg:text-base font-semibold text-[#F3F4F6] truncate">
-            {pageTitles[page] || t.brand.name}
-          </span>
+          <div className="flex items-center gap-2 min-w-0">
+            <span className="text-sm lg:text-base font-semibold text-[#F3F4F6] truncate">
+              {pageTitles[page] || t.brand.name}
+            </span>
+            {mode === 'local' && (
+              <span className="shrink-0 px-2 py-0.5 rounded-full bg-[#D99B26]/14 border border-[#D99B26]/30 text-[#D99B26] text-[10px] font-medium">
+                {lang === 'fa' ? 'محلی' : 'Local'}
+              </span>
+            )}
+          </div>
         )}
       </div>
 

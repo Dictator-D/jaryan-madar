@@ -206,7 +206,10 @@ export type CredentialType =
   | 'discord_bot'
   | 'smtp'
   | 'ai_key'
+  | 'google_oauth'
   | 'custom';
+
+export type RuntimeMode = 'backend' | 'local';
 
 export interface CredentialDTO {
   id: string;

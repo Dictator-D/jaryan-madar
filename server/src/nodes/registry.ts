@@ -31,6 +31,11 @@ import { githubNode } from './network/github.js';
 import { discordNode } from './network/discord.js';
 import { sendEmailNode } from './network/sendEmail.js';
 import { webSearchNode } from './network/webSearch.js';
+import { googleGmailNode } from './network/googleGmail.js';
+import { googleDriveNode } from './network/googleDrive.js';
+import { googleSheetsNode } from './network/googleSheets.js';
+import { googleCalendarNode } from './network/googleCalendar.js';
+import { browserAgentNode } from './network/browserAgent.js';
 
 import { aiAgentNode } from './ai/aiAgent.js';
 import { aiClassifierNode } from './ai/aiClassifier.js';
@@ -59,7 +64,7 @@ const ALL_NODES: ServerNodeModule[] = [
   dateTimeNode,
   htmlExtractorNode,
   formatConverterNode,
-  // Network & Apps (7)
+  // Network & Apps (12)
   httpRequestNode,
   kvStorageNode,
   telegramNode,
@@ -67,6 +72,11 @@ const ALL_NODES: ServerNodeModule[] = [
   discordNode,
   sendEmailNode,
   webSearchNode,
+  googleGmailNode,
+  googleDriveNode,
+  googleSheetsNode,
+  googleCalendarNode,
+  browserAgentNode,
   // AI & Agents (2)
   aiAgentNode,
   aiClassifierNode,

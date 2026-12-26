@@ -14,6 +14,7 @@ const credTypeSchema = z.enum([
   'discord_bot',
   'smtp',
   'ai_key',
+  'google_oauth',
   'custom',
 ]);
 

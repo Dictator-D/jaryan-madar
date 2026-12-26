@@ -16,6 +16,7 @@ import { credentialsRouter } from './routes/credentials.js';
 import { kvRouter } from './routes/kv.js';
 import { settingsRouter } from './routes/settings.js';
 import { aiRouter } from './routes/ai.js';
+import { oauthRouter } from './routes/oauth.js';
 
 const app = express();
 
@@ -58,6 +59,7 @@ app.use('/api/credentials', credentialsRouter);
 app.use('/api/kv', kvRouter);
 app.use('/api/settings', settingsRouter);
 app.use('/api/ai', aiRouter);
+app.use('/api/oauth', oauthRouter);
 
 // Serve production frontend bundle if built
 if (fs.existsSync(config.clientDistPath)) {

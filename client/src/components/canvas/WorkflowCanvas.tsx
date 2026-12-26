@@ -112,7 +112,7 @@ export function WorkflowCanvas() {
         )}
       </ReactFlow>
 
-      <CanvasControls onAutoLayout={handleAutoLayout} />
+      {nodes.length > 0 && <CanvasControls onAutoLayout={handleAutoLayout} />}
 
       {nodes.length === 0 && (
         <div className="pointer-events-none absolute inset-0 flex items-center justify-center p-6">

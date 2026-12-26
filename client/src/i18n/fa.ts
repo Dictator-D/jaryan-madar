@@ -173,6 +173,7 @@ export const fa = {
       discord_bot: 'ربات دیسکورد',
       smtp: 'سرور ایمیل SMTP',
       ai_key: 'کلید API هوش مصنوعی',
+      google_oauth: 'حساب گوگل (OAuth2)',
       custom: 'سفارشی',
     },
     fields: {

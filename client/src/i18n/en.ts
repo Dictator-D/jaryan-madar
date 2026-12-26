@@ -175,6 +175,7 @@ export const en: TranslationDict = {
       discord_bot: 'Discord Bot',
       smtp: 'SMTP Server',
       ai_key: 'AI Provider Key',
+      google_oauth: 'Google Account (OAuth2)',
       custom: 'Custom',
     },
     fields: {

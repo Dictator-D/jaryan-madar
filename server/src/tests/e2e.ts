@@ -14,10 +14,22 @@ async function runTests() {
   console.log('--- Jaryan Madar End-to-End Verification ---');
   getDb();
 
-  // 1. Node Registry completeness
+  // 1. Node Registry completeness (29 original + 4 Google Workspace + 1 Playwright Browser Agent = 34)
   const catalog = listNodeCatalog();
-  assert.ok(catalog.length >= 29, `Expected >= 29 nodes, got ${catalog.length}`);
-  console.log(`[PASS] Node Registry loaded ${catalog.length} real executable nodes`);
+  assert.ok(catalog.length >= 34, `Expected >= 34 nodes, got ${catalog.length}`);
+  for (const requiredType of [
+    'google_gmail',
+    'google_drive',
+    'google_sheets',
+    'google_calendar',
+    'browser_agent',
+  ]) {
+    assert.ok(
+      catalog.some((n) => n.type === requiredType),
+      `Missing expected V2 node: ${requiredType}`
+    );
+  }
+  console.log(`[PASS] Node Registry loaded ${catalog.length} real executable nodes (incl. Google Workspace & Playwright)`);
 
   // 2. AES-256-GCM encryption round-trip & Vault security
   const fakeSecret = 'super-secret-token-xyz-987654321';
