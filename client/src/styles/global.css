@@ -1,0 +1,117 @@
+@import "tailwindcss";
+@import "@xyflow/react/dist/style.css";
+@import "./tokens.css";
+@import "./animations.css";
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+    width: 100%;
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
+    overflow: hidden;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  html[lang="fa"] body {
+    font-family: var(--font-fa);
+  }
+
+  html[lang="en"] body {
+    font-family: var(--font-en);
+  }
+
+  code,
+  pre,
+  .font-mono-ltr {
+    font-family: var(--font-mono);
+    direction: ltr !important;
+    unicode-bidi: isolate;
+    text-align: left;
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Custom matte scrollbars */
+  ::-webkit-scrollbar {
+    width: 7px;
+    height: 7px;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: var(--border-hairline);
+    border-radius: 999px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: var(--border-active);
+  }
+
+  button,
+  [role="button"] {
+    cursor: pointer;
+  }
+
+  button:focus-visible,
+  input:focus-visible,
+  textarea:focus-visible,
+  select:focus-visible {
+    outline: 1.5px solid var(--brand-accent);
+    outline-offset: 1px;
+  }
+}
+
+/* React Flow Matte Obsidian overrides */
+.react-flow {
+  background-color: var(--bg-canvas) !important;
+  direction: ltr !important;
+}
+
+.react-flow__attribution {
+  display: none !important;
+}
+
+.react-flow__minimap {
+  background-color: var(--bg-surface) !important;
+  border: 1px solid var(--border-hairline) !important;
+  border-radius: 12px !important;
+  overflow: hidden;
+}
+
+.react-flow__handle {
+  border: 2px solid var(--bg-canvas) !important;
+  transition: transform 140ms ease, background-color 140ms ease !important;
+}
+
+.react-flow__handle:hover {
+  transform: scale(1.22);
+}
+
+.react-flow__edge-path {
+  stroke-linecap: round;
+}
+
+.obsidian-dot-canvas {
+  background-color: var(--bg-canvas);
+  background-image: radial-gradient(var(--bg-dot-grid) 1px, transparent 1px);
+  background-size: 20px 20px;
+}
+
+/* Prevent horizontal overflow on mobile */
+@media (max-width: 1023px) {
+  .react-flow__handle {
+    width: 14px !important;
+    height: 14px !important;
+  }
+  .react-flow__handle::after {
+    content: '';
+    position: absolute;
+    inset: -15px;
+  }
+}

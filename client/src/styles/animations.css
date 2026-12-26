@@ -1,0 +1,77 @@
+@keyframes edge-flow-dash {
+  from {
+    stroke-dashoffset: 28;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes border-sweep {
+  0% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0% 50%;
+  }
+}
+
+@keyframes subtle-pulse-dot {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.4;
+  }
+}
+
+.edge-running-path {
+  stroke-dasharray: 8 6;
+  animation: edge-flow-dash 0.75s linear infinite;
+}
+
+.node-running-ring {
+  position: relative;
+}
+
+.node-running-ring::before {
+  content: '';
+  position: absolute;
+  inset: -1.5px;
+  border-radius: 15px;
+  padding: 1.5px;
+  background: linear-gradient(
+    90deg,
+    rgba(229, 169, 59, 0.2),
+    #E5A93B,
+    rgba(229, 169, 59, 0.2)
+  );
+  background-size: 220% 220%;
+  animation: border-sweep 1.6s ease infinite;
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  pointer-events: none;
+}
+
+.status-dot-pulse {
+  animation: subtle-pulse-dot 1.2s ease-in-out infinite;
+}
+
+.node-position-transition .react-flow__node {
+  transition: transform 320ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .edge-running-path,
+  .node-running-ring::before,
+  .status-dot-pulse {
+    animation: none !important;
+  }
+  .node-position-transition .react-flow__node {
+    transition: none !important;
+  }
+}

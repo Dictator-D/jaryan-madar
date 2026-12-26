@@ -1,0 +1,68 @@
+:root {
+  /* Surfaces */
+  --bg-canvas: #0C0D10;
+  --bg-dot-grid: #1E2128;
+  --bg-surface: #13151A;
+  --bg-surface-dock: #13151AE6;
+  --bg-elevated: #1A1D24;
+  --bg-hover: #222630;
+  --bg-input: #111318;
+
+  /* Borders */
+  --border-hairline: #262A35;
+  --border-active: #3A4052;
+  --border-subtle: #1F232D;
+
+  /* Text */
+  --text-primary: #F3F4F6;
+  --text-secondary: #9CA3AF;
+  --text-muted: #646B7D;
+
+  /* Brand Accent (Signal Terracotta — matte & warm) */
+  --brand-accent: #E85D3F;
+  --brand-accent-hover: #F06E52;
+  --brand-accent-pressed: #CC4B2F;
+  --brand-accent-tint: rgba(232, 93, 63, 0.14);
+
+  /* Node Category Accents (flat & matte, zero neon glow) */
+  --cat-triggers: #D99B26;
+  --cat-triggers-tint: rgba(217, 155, 38, 0.14);
+  --cat-logic: #4C7EF3;
+  --cat-logic-tint: rgba(76, 126, 243, 0.14);
+  --cat-data: #2FA37C;
+  --cat-data-tint: rgba(47, 163, 124, 0.14);
+  --cat-network: #C95B6E;
+  --cat-network-tint: rgba(201, 91, 110, 0.14);
+  --cat-ai: #7C6FF0;
+  --cat-ai-tint: rgba(124, 111, 240, 0.14);
+
+  /* Semantic Status */
+  --status-success: #2FB380;
+  --status-success-tint: rgba(47, 179, 128, 0.14);
+  --status-error: #E05252;
+  --status-error-tint: rgba(224, 82, 82, 0.14);
+  --status-running: #E5A93B;
+  --status-running-tint: rgba(229, 169, 59, 0.14);
+
+  /* Typography */
+  --font-fa: 'Vazirmatn', system-ui, -apple-system, sans-serif;
+  --font-en: 'Inter', system-ui, -apple-system, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* Geometry */
+  --radius-xs: 6px;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 20px;
+  --radius-pill: 9999px;
+
+  /* Layout measurements */
+  --header-height-desktop: 56px;
+  --header-height-mobile: 52px;
+  --rail-collapsed: 64px;
+  --rail-expanded: 220px;
+  --inspector-width: 380px;
+  --mobile-dock-height: 64px;
+  --mobile-dock-margin: 12px;
+}
