@@ -45,16 +45,28 @@ export function CanvasControls({ onAutoLayout }: CanvasControlsProps) {
           <span className="hidden sm:inline">{t.editor.addNode}</span>
         </TactileButton>
 
-        <TactileButton
-          variant="ghost"
-          size="icon"
-          className="sm:hidden h-9 w-9 min-h-[36px] min-w-[36px] text-[#7C6FF0]"
-          onClick={() => setAiArchitectOpen(true)}
-          title={t.editor.aiArchitect}
-          aria-label={t.editor.aiArchitect}
-        >
-          <Sparkles size={16} strokeWidth={1.75} />
-        </TactileButton>
+        <div className="flex lg:hidden items-center gap-0.5">
+          <TactileButton
+            variant="ghost"
+            size="icon"
+            className="h-9 w-9 min-h-[36px] min-w-[36px] text-[#7C6FF0]"
+            onClick={() => setAiArchitectOpen(true)}
+            title={t.editor.aiArchitect}
+            aria-label={t.editor.aiArchitect}
+          >
+            <Sparkles size={16} strokeWidth={1.75} />
+          </TactileButton>
+          <TactileButton
+            variant="ghost"
+            size="icon"
+            className="h-9 w-9 min-h-[36px] min-w-[36px]"
+            onClick={onAutoLayout}
+            title={t.editor.autoLayout}
+            aria-label={t.editor.autoLayout}
+          >
+            <LayoutGrid size={15} strokeWidth={1.75} />
+          </TactileButton>
+        </div>
 
         <div className="hidden lg:flex items-center gap-0.5 border-s border-[#262A35] ps-1 ms-0.5">
           <TactileButton

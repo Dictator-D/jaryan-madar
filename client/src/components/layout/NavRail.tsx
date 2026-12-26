@@ -15,6 +15,7 @@ import { useUIStore, type AppPage } from '../../store/uiStore.ts';
 import { useI18n } from '../../i18n/index.ts';
 import { BrandMark } from '../common/BrandMark.tsx';
 import { SPRING_TACTILE } from '../common/TactileButton.tsx';
+import { playGlassTick } from '../../utils/sound.ts';
 
 export function NavRail() {
   const page = useUIStore((s) => s.page);
@@ -69,11 +70,16 @@ export function NavRail() {
             <button
               key={item.id}
               type="button"
-              onClick={() => setPage(item.id)}
+              onClick={() => {
+                if (!active) {
+                  playGlassTick();
+                  setPage(item.id);
+                }
+              }}
               title={!expanded ? item.label : undefined}
               className={clsx(
-                'relative flex items-center h-11 rounded-[12px] transition-colors',
-                expanded ? 'px-3 gap-3 justify-start' : 'justify-center w-full',
+                'relative flex items-center h-11 rounded-full transition-colors',
+                expanded ? 'px-3.5 gap-3 justify-start' : 'justify-center w-full',
                 active ? 'text-[#F3F4F6]' : 'text-[#9CA3AF] hover:text-[#F3F4F6] hover:bg-[#222630]'
               )}
             >
@@ -81,7 +87,7 @@ export function NavRail() {
                 <motion.div
                   layoutId="desktop-rail-active-pill"
                   transition={SPRING_TACTILE}
-                  className="absolute inset-0 rounded-[12px] bg-[#222630] border border-[#3A4052]"
+                  className="liquid-glass-capsule absolute inset-0 rounded-full"
                 />
               )}
               <Icon

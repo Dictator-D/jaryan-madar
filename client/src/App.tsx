@@ -3,6 +3,7 @@ import { api } from './api/client.ts';
 import { useCanvasStore } from './store/canvasStore.ts';
 import { useUIStore } from './store/uiStore.ts';
 import { useI18n } from './i18n/index.ts';
+import { unlockAudio } from './utils/sound.ts';
 import { AppShell } from './components/layout/AppShell.tsx';
 import { OverviewDashboard } from './pages/OverviewDashboard.tsx';
 import { WorkflowsListPage } from './pages/WorkflowsListPage.tsx';
@@ -16,6 +17,20 @@ export function App() {
   const page = useUIStore((s) => s.page);
   const setCatalog = useCanvasStore((s) => s.setCatalog);
   const setCredentials = useCanvasStore((s) => s.setCredentials);
+
+  useEffect(() => {
+    const unlock = () => {
+      unlockAudio();
+      window.removeEventListener('pointerdown', unlock);
+      window.removeEventListener('keydown', unlock);
+    };
+    window.addEventListener('pointerdown', unlock, { passive: true });
+    window.addEventListener('keydown', unlock, { passive: true });
+    return () => {
+      window.removeEventListener('pointerdown', unlock);
+      window.removeEventListener('keydown', unlock);
+    };
+  }, []);
 
   useEffect(() => {
     void (async () => {

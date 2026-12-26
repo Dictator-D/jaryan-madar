@@ -86,13 +86,19 @@ export const CustomNodeCard = memo(function CustomNodeCard({
   return (
     <motion.div
       initial={{ opacity: 0.9, scale: 0.97 }}
-      animate={{ opacity: 1, scale: 1 }}
+      animate={{
+        opacity: 1,
+        scale: status === 'running' ? 1.028 : 1,
+      }}
+      whileHover={{ y: -1.5 }}
       transition={SPRING_TACTILE}
       dir={lang === 'fa' ? 'rtl' : 'ltr'}
       className={clsx(
-        'relative w-[240px] rounded-[14px] bg-[#1A1D24] border transition-colors select-none',
+        'relative w-[240px] rounded-[14px] bg-[#1A1D24] border transition-all duration-200 select-none',
         borderClass,
-        status === 'running' && 'node-running-ring'
+        status === 'running' && 'node-lamp-lit',
+        status === 'success' && 'node-lamp-success',
+        status === 'error' && 'node-lamp-error'
       )}
     >
       {/* Input Handles */}

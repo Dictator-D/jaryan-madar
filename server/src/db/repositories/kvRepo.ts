@@ -1,5 +1,6 @@
 import type { KvEntryDTO } from '@jaryan-madar/shared';
 import { getDb } from '../connection.js';
+import { supabaseSync } from '../adapter.js';
 
 interface KvRow {
   key: string;
@@ -28,6 +29,7 @@ export const kvRepo = {
        VALUES (?, ?, ?)
        ON CONFLICT(key) DO UPDATE SET value_json = excluded.value_json, updated_at = excluded.updated_at`
     ).run(key, encoded, now);
+    supabaseSync.upsert('kv_store', { key, value_json: value ?? null, updated_at: now }, 'key');
     return { key, value: value ?? null, updatedAt: now };
   },
 
@@ -41,6 +43,7 @@ export const kvRepo = {
   delete(key: string): boolean {
     const db = getDb();
     const info = db.prepare('DELETE FROM kv_store WHERE key = ?').run(key);
+    if (info.changes > 0) supabaseSync.deleteBy('kv_store', 'key', key);
     return info.changes > 0;
   },
 

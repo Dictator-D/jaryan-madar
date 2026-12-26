@@ -414,7 +414,7 @@ export const localEngine = {
         startedAt: new Date(stepStart).toISOString(),
       });
 
-      await new Promise((r) => setTimeout(r, 120));
+      await new Promise((r) => setTimeout(r, 18));
 
       let outputs: Record<string, Record<string, unknown>[]> = { main: task.items };
       const cfg = node.data.config || {};

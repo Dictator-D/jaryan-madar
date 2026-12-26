@@ -27,9 +27,8 @@ export function CanvasEditorPage() {
   const setCredentials = useCanvasStore((s) => s.setCredentials);
 
   const subscribeExecution = useExecutionStore((s) => s.subscribeExecution);
-  const applyEvent = useExecutionStore((s) => s.applyEvent);
+  const enqueueEvent = useExecutionStore((s) => s.enqueueEvent);
   const clearExecution = useExecutionStore((s) => s.clearExecution);
-  const setConsoleOpen = useUIStore((s) => s.setConsoleOpen);
   const pushToast = useUIStore((s) => s.pushToast);
   const isMobile = useIsMobile();
   const { t } = useI18n();
@@ -77,16 +76,15 @@ export function CanvasEditorPage() {
     targetId = savedId || targetId;
     if (!targetId) return;
     try {
-      setConsoleOpen(true);
       clearExecution();
-      const res = await api.runWorkflow(targetId, undefined, (evt) => applyEvent(evt));
+      const res = await api.runWorkflow(targetId, undefined, (evt) => enqueueEvent(evt));
       if (!res.local) {
         subscribeExecution(res.executionId);
       }
     } catch (err) {
       pushToast('error', err instanceof Error ? err.message : 'Run failed');
     }
-  }, [nodes.length, workflowId, handleSave, setConsoleOpen, clearExecution, applyEvent, subscribeExecution, pushToast]);
+  }, [nodes.length, workflowId, handleSave, clearExecution, enqueueEvent, subscribeExecution, pushToast]);
 
   const handleAutoLayout = useCallback(() => {
     const laidOut = autoLayoutGraph(nodes, edges, isMobile);

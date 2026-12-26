@@ -56,14 +56,15 @@ export function WorkflowCanvas() {
     }, 60);
   }, [nodes, edges, isMobile, setPositionedNodes, fitView]);
 
-  // Smart mobile vertical stacking when switching to mobile or loading a workflow on mobile
+  // Smart responsive vertical/horizontal stacking on workflow load or viewport breakpoint switch
   useEffect(() => {
-    if (isMobile && nodes.length > 1) {
-      const laidOut = autoLayoutGraph(nodes, edges, true);
+    if (nodes.length > 1) {
+      const laidOut = autoLayoutGraph(nodes, edges, isMobile);
       setPositionedNodes(laidOut);
-      setTimeout(() => {
-        void fitView({ padding: 0.18, duration: 240 });
+      const t = setTimeout(() => {
+        void fitView({ padding: isMobile ? 0.16 : 0.22, duration: 280 });
       }, 90);
+      return () => clearTimeout(t);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [workflowId, isMobile]);

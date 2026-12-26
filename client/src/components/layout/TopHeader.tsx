@@ -10,13 +10,17 @@ import {
   Sparkles,
   Undo2,
   Upload,
+  Volume2,
+  VolumeX,
 } from 'lucide-react';
 import type { RuntimeMode } from '@jaryan-madar/shared';
 import { getRuntimeMode, onRuntimeModeChange } from '../../api/client.ts';
 import { useUIStore } from '../../store/uiStore.ts';
 import { useCanvasStore } from '../../store/canvasStore.ts';
 import { useExecutionStore } from '../../store/executionStore.ts';
+import { useSettingsStore } from '../../store/settingsStore.ts';
 import { useI18n } from '../../i18n/index.ts';
+import { playGlassTick } from '../../utils/sound.ts';
 import { TactileButton } from '../common/TactileButton.tsx';
 import { BrandMark } from '../common/BrandMark.tsx';
 
@@ -41,6 +45,7 @@ export function TopHeader({
   const setAiArchitectOpen = useUIStore((s) => s.setAiArchitectOpen);
   const workflowName = useCanvasStore((s) => s.workflowName);
   const workflowActive = useCanvasStore((s) => s.workflowActive);
+  const nodesCount = useCanvasStore((s) => s.nodes.length);
   const dirty = useCanvasStore((s) => s.dirty);
   const setMeta = useCanvasStore((s) => s.setMeta);
   const pastLen = useCanvasStore((s) => s.past.length);
@@ -48,6 +53,8 @@ export function TopHeader({
   const undo = useCanvasStore((s) => s.undo);
   const redo = useCanvasStore((s) => s.redo);
   const isRunning = useExecutionStore((s) => s.isRunning);
+  const soundEnabled = useSettingsStore((s) => s.soundEnabled);
+  const toggleSound = useSettingsStore((s) => s.toggleSound);
   const { t, lang, toggleLanguage } = useI18n();
   const [editingTitle, setEditingTitle] = useState(false);
   const [mode, setMode] = useState<RuntimeMode>(() => getRuntimeMode());
@@ -60,7 +67,7 @@ export function TopHeader({
   const pageTitles: Record<string, string> = {
     dashboard: t.dashboard.title,
     workflows: t.workflows.title,
-    credentials: t.credentials.title,
+    credentials: t.nav.credentials,
     history: t.history.title,
     settings: t.settings.title,
   };
@@ -115,8 +122,8 @@ export function TopHeader({
         )}
       </div>
 
-      {/* End side actions — keep mobile uncluttered, NO duplicate '+' button */}
-      <div className="flex items-center gap-1.5 lg:gap-2 shrink-0">
+      {/* End side actions — clean mobile layout with zero duplicate AI/autoLayout buttons */}
+      <div className="flex items-center gap-1 lg:gap-2 shrink-0">
         {isEditor && (
           <>
             <div className="hidden xl:flex items-center gap-1 bg-[#1A1D24] p-0.5 rounded-[10px] border border-[#262A35]">
@@ -156,15 +163,17 @@ export function TopHeader({
               </TactileButton>
             </div>
 
-            <TactileButton
-              variant="secondary"
-              size="icon"
-              onClick={onAutoLayout}
-              title={t.editor.autoLayout}
-              aria-label={t.editor.autoLayout}
-            >
-              <LayoutGrid size={16} strokeWidth={1.75} />
-            </TactileButton>
+            <div className="hidden lg:flex items-center">
+              <TactileButton
+                variant="secondary"
+                size="icon"
+                onClick={onAutoLayout}
+                title={t.editor.autoLayout}
+                aria-label={t.editor.autoLayout}
+              >
+                <LayoutGrid size={16} strokeWidth={1.75} />
+              </TactileButton>
+            </div>
 
             <div className="hidden lg:flex items-center gap-1.5">
               <TactileButton
@@ -198,19 +207,23 @@ export function TopHeader({
               />
             </div>
 
-            <TactileButton
-              variant="secondary"
-              size="sm"
-              className="hidden lg:inline-flex"
-              onClick={() => setAiArchitectOpen(true)}
-            >
-              <Sparkles size={15} strokeWidth={1.75} className="text-[#7C6FF0]" />
-              <span>{t.editor.aiArchitect}</span>
-            </TactileButton>
+            {nodesCount > 0 && (
+              <div className="hidden lg:flex items-center">
+                <TactileButton
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => setAiArchitectOpen(true)}
+                >
+                  <Sparkles size={15} strokeWidth={1.75} className="text-[#7C6FF0]" />
+                  <span>{t.editor.aiArchitect}</span>
+                </TactileButton>
+              </div>
+            )}
 
             <TactileButton
               variant="secondary"
               size="icon"
+              className="h-9 w-9 min-h-[36px] min-w-[36px]"
               onClick={onSave}
               disabled={saving}
               title={t.editor.saveWorkflow}
@@ -225,12 +238,13 @@ export function TopHeader({
 
             <TactileButton
               variant="primary"
-              className="h-[38px] lg:h-[40px] rounded-[12px] px-3 lg:px-4 text-xs lg:text-sm font-semibold"
+              className="h-9 lg:h-[40px] rounded-[11px] lg:rounded-[12px] px-3 lg:px-4 text-xs lg:text-sm font-semibold"
               disabled={isRunning}
               onClick={onRun}
+              aria-label={t.editor.runWorkflow}
             >
               {isRunning ? (
-                <Loader2 size={16} strokeWidth={2} className="animate-spin" />
+                <Loader2 size={15} strokeWidth={2} className="animate-spin" />
               ) : (
                 <Play size={15} strokeWidth={2} fill="currentColor" />
               )}
@@ -241,12 +255,32 @@ export function TopHeader({
           </>
         )}
 
+        {/* Compact Sound Mute / Unmute Toggle */}
+        <TactileButton
+          variant="ghost"
+          size="icon"
+          onClick={() => {
+            const wasOff = !soundEnabled;
+            toggleSound();
+            if (wasOff) setTimeout(playGlassTick, 20);
+          }}
+          title={soundEnabled ? t.settings.soundMute : t.settings.soundUnmute}
+          aria-label={soundEnabled ? t.settings.soundMute : t.settings.soundUnmute}
+          className={soundEnabled ? 'text-[#9CA3AF]' : 'text-[#646B7D]'}
+        >
+          {soundEnabled ? (
+            <Volume2 size={16} strokeWidth={1.75} />
+          ) : (
+            <VolumeX size={16} strokeWidth={1.75} />
+          )}
+        </TactileButton>
+
         {/* Mobile language toggle (desktop has it on the Rail) */}
         {!isEditor && (
           <TactileButton
             variant="ghost"
             size="sm"
-            className="lg:hidden min-h-[44px] min-w-[44px] px-2.5"
+            className="lg:hidden min-h-[44px] min-w-[44px] px-2"
             onClick={toggleLanguage}
             aria-label="Toggle language"
           >

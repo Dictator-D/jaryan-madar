@@ -9,6 +9,8 @@ import {
   Sparkles,
   Trash2,
   AlertCircle,
+  Volume2,
+  VolumeX,
 } from 'lucide-react';
 import type {
   AIProviderType,
@@ -18,13 +20,17 @@ import type {
 } from '@jaryan-madar/shared';
 import { api } from '../api/client.ts';
 import { useUIStore } from '../store/uiStore.ts';
+import { useSettingsStore } from '../store/settingsStore.ts';
 import { useI18n } from '../i18n/index.ts';
+import { playGlassTick } from '../utils/sound.ts';
 import { TopHeader } from '../components/layout/TopHeader.tsx';
 import { TactileButton } from '../components/common/TactileButton.tsx';
 
 export function SettingsPage() {
   const { t, lang, toggleLanguage } = useI18n();
   const pushToast = useUIStore((s) => s.pushToast);
+  const soundEnabled = useSettingsStore((s) => s.soundEnabled);
+  const toggleSound = useSettingsStore((s) => s.toggleSound);
 
   const [aiSettings, setAiSettings] = useState<AISettingsPublicDTO | null>(null);
   const [provider, setProvider] = useState<AIProviderType>('gemini');
@@ -169,6 +175,42 @@ export function SettingsPage() {
             </div>
             <TactileButton variant="secondary" onClick={toggleLanguage} className="shrink-0">
               {lang === 'fa' ? 'English (LTR)' : 'فارسی (RTL)'}
+            </TactileButton>
+          </section>
+
+          {/* Sound Effects Card */}
+          <section className="rounded-[16px] bg-[#1A1D24] border border-[#262A35] p-5 flex items-center justify-between gap-4">
+            <div className="flex items-start gap-3">
+              <div
+                className="w-9 h-9 rounded-[10px] flex items-center justify-center shrink-0"
+                style={{
+                  backgroundColor: soundEnabled ? 'rgba(47,179,128,0.14)' : 'rgba(100,107,125,0.16)',
+                  color: soundEnabled ? '#2FB380' : '#9CA3AF',
+                }}
+              >
+                {soundEnabled ? (
+                  <Volume2 size={18} strokeWidth={1.75} />
+                ) : (
+                  <VolumeX size={18} strokeWidth={1.75} />
+                )}
+              </div>
+              <div>
+                <h2 className="text-sm font-semibold text-[#F3F4F6]">
+                  {t.settings.soundSection}
+                </h2>
+                <p className="text-xs text-[#9CA3AF] mt-0.5">{t.settings.soundDesc}</p>
+              </div>
+            </div>
+            <TactileButton
+              variant={soundEnabled ? 'primary' : 'secondary'}
+              onClick={() => {
+                const wasOff = !soundEnabled;
+                toggleSound();
+                if (wasOff) setTimeout(playGlassTick, 20);
+              }}
+              className="shrink-0"
+            >
+              {soundEnabled ? t.settings.soundOn : t.settings.soundOff}
             </TactileButton>
           </section>
 

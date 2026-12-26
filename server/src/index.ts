@@ -4,6 +4,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { config } from './config.js';
 import { closeDb, getDb } from './db/connection.js';
+import { checkStorageHealth, getStorageBackend, supabaseSync } from './db/adapter.js';
+import { listNodeTypes } from './nodes/registry.js';
 import { workflowRepo } from './db/repositories/workflowRepo.js';
 import { cronService } from './services/cronService.js';
 import { executeWorkflow } from './engine/dagEngine.js';
@@ -29,9 +31,16 @@ app.use(
 app.use(express.json({ limit: '5mb' }));
 app.use(express.urlencoded({ extended: true }));
 
-// Initialize SQLite and seed starter workflows
+// Initialize SQLite, optionally hydrate from Supabase, and seed starter workflows
 getDb();
-seedStarterWorkflows();
+void supabaseSync.hydrateLocalCache().then((res) => {
+  if (res.hydrated) {
+    console.log(
+      `[SupabaseSync] Hydrated workflows=${res.workflows}, credentials=${res.credentials}, kv=${res.kv}`
+    );
+  }
+  seedStarterWorkflows();
+});
 
 // Start node-cron scheduler for active schedule-triggered workflows
 cronService.init(async (workflowId, payload) => {
@@ -42,10 +51,14 @@ cronService.init(async (workflowId, payload) => {
 });
 
 // API Routes
-app.get('/api/health', (_req, res) => {
+app.get('/api/health', async (_req, res) => {
+  const dbHealth = await checkStorageHealth();
   res.json({
-    ok: true,
+    ok: dbHealth.ok,
     service: 'jaryan-madar',
+    storage: getStorageBackend(),
+    dbHealth,
+    nodesCount: listNodeTypes().length,
     scheduledJobs: cronService.getScheduledCount(),
     timestamp: new Date().toISOString(),
   });

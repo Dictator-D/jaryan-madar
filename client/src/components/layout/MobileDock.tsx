@@ -3,61 +3,90 @@ import { GitFork, History, KeyRound, LayoutDashboard, Settings, Workflow } from 
 import clsx from 'clsx';
 import { useUIStore, type AppPage } from '../../store/uiStore.ts';
 import { useI18n } from '../../i18n/index.ts';
-import { SPRING_TACTILE } from '../common/TactileButton.tsx';
+import { playGlassTick } from '../../utils/sound.ts';
+
+const CAPSULE_SPRING = {
+  type: 'spring' as const,
+  stiffness: 420,
+  damping: 30,
+  mass: 0.72,
+};
 
 export function MobileDock() {
   const page = useUIStore((s) => s.page);
   const setPage = useUIStore((s) => s.setPage);
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
 
-  const items: Array<{ id: AppPage; label: string; icon: typeof LayoutDashboard }> = [
-    { id: 'dashboard', label: t.nav.dashboard, icon: LayoutDashboard },
-    { id: 'workflows', label: t.nav.workflows, icon: Workflow },
-    { id: 'editor', label: t.nav.editor, icon: GitFork },
-    { id: 'credentials', label: t.nav.credentials, icon: KeyRound },
-    { id: 'history', label: t.nav.history, icon: History },
-    { id: 'settings', label: t.nav.settings, icon: Settings },
+  const items: Array<{ id: AppPage; label: string; shortFa: string; shortEn: string; icon: typeof LayoutDashboard }> = [
+    { id: 'dashboard', label: t.nav.dashboard, shortFa: 'خانه', shortEn: 'Home', icon: LayoutDashboard },
+    { id: 'workflows', label: t.nav.workflows, shortFa: 'جریان', shortEn: 'Flows', icon: Workflow },
+    { id: 'editor', label: t.nav.editor, shortFa: 'بوم', shortEn: 'Canvas', icon: GitFork },
+    { id: 'credentials', label: t.nav.credentials, shortFa: 'کلید', shortEn: 'Vault', icon: KeyRound },
+    { id: 'history', label: t.nav.history, shortFa: 'اجرا', shortEn: 'Logs', icon: History },
+    { id: 'settings', label: t.nav.settings, shortFa: 'تنظیم', shortEn: 'Prefs', icon: Settings },
   ];
 
   return (
-    <nav
-      aria-label="Mobile navigation"
-      className="lg:hidden fixed bottom-[12px] left-[12px] right-[12px] h-[64px] rounded-[20px] border border-[#262A35] z-40 flex items-center justify-around px-1.5"
-      style={{
-        backgroundColor: '#13151AE6',
-        backdropFilter: 'blur(16px)',
-        WebkitBackdropFilter: 'blur(16px)',
-      }}
-    >
-      {items.map((item) => {
-        const Icon = item.icon;
-        const active = page === item.id;
-        return (
-          <button
-            key={item.id}
-            type="button"
-            onClick={() => setPage(item.id)}
-            aria-label={item.label}
-            className={clsx(
-              'relative flex items-center justify-center min-w-[46px] min-h-[46px] rounded-[14px] transition-colors',
-              active ? 'text-[#F3F4F6]' : 'text-[#646B7D]'
-            )}
-          >
-            {active && (
-              <motion.div
-                layoutId="mobile-dock-active-pill"
-                transition={SPRING_TACTILE}
-                className="absolute inset-0 rounded-[14px] bg-[#222630] border border-[#3A4052]"
+    <div className="lg:hidden fixed bottom-[14px] inset-x-0 z-40 flex justify-center pointer-events-none px-5">
+      <nav
+        aria-label="Mobile navigation"
+        className="pointer-events-auto liquid-glass-dock h-[58px] rounded-full px-1.5 flex items-center gap-0.5 max-w-[350px] w-full justify-between"
+      >
+        {items.map((item) => {
+          const Icon = item.icon;
+          const active = page === item.id;
+          return (
+            <motion.button
+              key={item.id}
+              type="button"
+              layout
+              transition={CAPSULE_SPRING}
+              whileTap={{ scale: 0.92 }}
+              onClick={() => {
+                if (!active) {
+                  playGlassTick();
+                  setPage(item.id);
+                }
+              }}
+              aria-label={item.label}
+              aria-current={active ? 'page' : undefined}
+              className={clsx(
+                'relative flex items-center justify-center h-[44px] rounded-full transition-colors select-none shrink-0',
+                active
+                  ? 'px-3 gap-1.5 text-[#F3F4F6]'
+                  : 'w-[44px] min-w-[42px] text-[#7D8496] hover:text-[#CBD2DF]'
+              )}
+            >
+              {active && (
+                <motion.div
+                  layoutId="mobile-dock-liquid-capsule"
+                  transition={CAPSULE_SPRING}
+                  className="liquid-glass-capsule absolute inset-0 rounded-full"
+                />
+              )}
+              <Icon
+                size={19}
+                strokeWidth={active ? 2 : 1.75}
+                className={clsx(
+                  'relative z-10 shrink-0 transition-colors duration-200',
+                  active && 'text-[#E85D3F]'
+                )}
               />
-            )}
-            <Icon
-              size={21}
-              strokeWidth={1.75}
-              className={clsx('relative z-10', active && 'text-[#E85D3F]')}
-            />
-          </button>
-        );
-      })}
-    </nav>
+              {active && (
+                <motion.span
+                  initial={{ opacity: 0, width: 0 }}
+                  animate={{ opacity: 1, width: 'auto' }}
+                  exit={{ opacity: 0, width: 0 }}
+                  transition={CAPSULE_SPRING}
+                  className="relative z-10 text-[11px] font-semibold whitespace-nowrap overflow-hidden"
+                >
+                  {lang === 'fa' ? item.shortFa : item.shortEn}
+                </motion.span>
+              )}
+            </motion.button>
+          );
+        })}
+      </nav>
+    </div>
   );
 }

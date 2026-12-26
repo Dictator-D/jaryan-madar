@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import type { ExecutionStatus, NodeStatus, SSEEventPayload } from '@jaryan-madar/shared';
+import { playErrorThud, playNodePing, playSuccessChime } from '../utils/sound.ts';
 
 export interface LiveNodeState {
   nodeId: string;
@@ -17,6 +18,10 @@ export interface LiveNodeState {
   timestamp: string;
 }
 
+const HOP_DELAY_NODE_RUNNING_MS = 420;
+const HOP_DELAY_NODE_DONE_MS = 260;
+const HOP_DELAY_EDGE_PULSE_MS = 460;
+
 interface ExecutionState {
   executionId: string | null;
   executionStatus: ExecutionStatus | null;
@@ -26,13 +31,40 @@ interface ExecutionState {
   nodeStates: Record<string, LiveNodeState>;
   timeline: LiveNodeState[];
   activeEdgeIds: Set<string>;
+  pulsingEdgeIds: Set<string>;
   selectedStepNodeId: string | null;
   eventSource: EventSource | null;
 
   subscribeExecution: (executionId: string) => void;
   clearExecution: () => void;
   setSelectedStepNodeId: (nodeId: string | null) => void;
+  enqueueEvent: (evt: SSEEventPayload) => void;
   applyEvent: (evt: SSEEventPayload) => void;
+}
+
+let eventQueue: SSEEventPayload[] = [];
+let draining = false;
+let stepCounter = 0;
+let activeRunToken = 0;
+const timers = new Set<ReturnType<typeof setTimeout>>();
+
+function waitMs(ms: number, token: number): Promise<boolean> {
+  return new Promise((resolve) => {
+    const t = setTimeout(() => {
+      timers.delete(t);
+      resolve(token === activeRunToken);
+    }, ms);
+    timers.add(t);
+  });
+}
+
+function clearTimers(): void {
+  activeRunToken += 1;
+  eventQueue = [];
+  draining = false;
+  stepCounter = 0;
+  for (const t of timers) clearTimeout(t);
+  timers.clear();
 }
 
 export const useExecutionStore = create<ExecutionState>((set, get) => ({
@@ -44,12 +76,14 @@ export const useExecutionStore = create<ExecutionState>((set, get) => ({
   nodeStates: {},
   timeline: [],
   activeEdgeIds: new Set(),
+  pulsingEdgeIds: new Set(),
   selectedStepNodeId: null,
   eventSource: null,
 
   clearExecution: () => {
     const prev = get().eventSource;
     if (prev) prev.close();
+    clearTimers();
     set({
       executionId: null,
       executionStatus: null,
@@ -59,12 +93,40 @@ export const useExecutionStore = create<ExecutionState>((set, get) => ({
       nodeStates: {},
       timeline: [],
       activeEdgeIds: new Set(),
+      pulsingEdgeIds: new Set(),
       selectedStepNodeId: null,
       eventSource: null,
     });
   },
 
   setSelectedStepNodeId: (selectedStepNodeId) => set({ selectedStepNodeId }),
+
+  enqueueEvent: (evt) => {
+    eventQueue.push(evt);
+    if (draining) return;
+    draining = true;
+    const token = activeRunToken;
+
+    void (async () => {
+      while (eventQueue.length > 0 && token === activeRunToken) {
+        const next = eventQueue.shift()!;
+        get().applyEvent(next);
+
+        let delay = 0;
+        if (next.type === 'node:running') delay = HOP_DELAY_NODE_RUNNING_MS;
+        else if (next.type === 'node:completed') delay = HOP_DELAY_NODE_DONE_MS;
+        else if (next.type === 'edge:active') delay = HOP_DELAY_EDGE_PULSE_MS;
+
+        if (delay > 0) {
+          const alive = await waitMs(delay, token);
+          if (!alive) break;
+        }
+      }
+      if (token === activeRunToken) {
+        draining = false;
+      }
+    })();
+  },
 
   applyEvent: (evt) => {
     if (evt.type === 'execution:started') {
@@ -78,6 +140,8 @@ export const useExecutionStore = create<ExecutionState>((set, get) => ({
     }
 
     if (evt.type === 'node:running') {
+      playNodePing(stepCounter);
+      stepCounter += 1;
       const next: LiveNodeState = {
         nodeId: evt.nodeId,
         nodeName: evt.nodeName,
@@ -93,12 +157,16 @@ export const useExecutionStore = create<ExecutionState>((set, get) => ({
       };
       set((s) => ({
         nodeStates: { ...s.nodeStates, [evt.nodeId]: next },
-        timeline: [...s.timeline.filter((t) => !(t.nodeId === evt.nodeId && t.status === 'running')), next],
+        timeline: [
+          ...s.timeline.filter((t) => !(t.nodeId === evt.nodeId && t.status === 'running')),
+          next,
+        ],
       }));
       return;
     }
 
     if (evt.type === 'node:completed') {
+      if (evt.status === 'error') playErrorThud();
       const prev = get().nodeStates[evt.nodeId];
       const next: LiveNodeState = {
         nodeId: evt.nodeId,
@@ -117,10 +185,7 @@ export const useExecutionStore = create<ExecutionState>((set, get) => ({
       };
       set((s) => ({
         nodeStates: { ...s.nodeStates, [evt.nodeId]: next },
-        timeline: [
-          ...s.timeline.filter((t) => t.nodeId !== evt.nodeId),
-          next,
-        ],
+        timeline: [...s.timeline.filter((t) => t.nodeId !== evt.nodeId), next],
         selectedStepNodeId: s.selectedStepNodeId ?? evt.nodeId,
       }));
       return;
@@ -128,22 +193,38 @@ export const useExecutionStore = create<ExecutionState>((set, get) => ({
 
     if (evt.type === 'edge:active') {
       const key = `${evt.source}:${evt.sourceHandle}->${evt.target}`;
+      const token = activeRunToken;
       set((s) => {
-        const nextSet = new Set(s.activeEdgeIds);
-        nextSet.add(key);
-        return { activeEdgeIds: nextSet };
+        const nextActive = new Set(s.activeEdgeIds);
+        nextActive.add(key);
+        const nextPulsing = new Set(s.pulsingEdgeIds);
+        nextPulsing.add(key);
+        return { activeEdgeIds: nextActive, pulsingEdgeIds: nextPulsing };
       });
+      const timer = setTimeout(() => {
+        timers.delete(timer);
+        if (token !== activeRunToken) return;
+        set((s) => {
+          const nextPulsing = new Set(s.pulsingEdgeIds);
+          nextPulsing.delete(key);
+          return { pulsingEdgeIds: nextPulsing };
+        });
+      }, 520);
+      timers.add(timer);
       return;
     }
 
     if (evt.type === 'execution:finished') {
       const es = get().eventSource;
       if (es) es.close();
+      if (evt.status === 'success') playSuccessChime();
+      else if (evt.status === 'error') playErrorThud();
       set({
         executionStatus: evt.status,
         isRunning: false,
         totalDurationMs: evt.durationMs,
         errorSummary: evt.errorSummary,
+        pulsingEdgeIds: new Set(),
         eventSource: null,
       });
     }
@@ -152,6 +233,7 @@ export const useExecutionStore = create<ExecutionState>((set, get) => ({
   subscribeExecution: (executionId) => {
     const prev = get().eventSource;
     if (prev) prev.close();
+    clearTimers();
 
     set({
       executionId,
@@ -162,6 +244,7 @@ export const useExecutionStore = create<ExecutionState>((set, get) => ({
       nodeStates: {},
       timeline: [],
       activeEdgeIds: new Set(),
+      pulsingEdgeIds: new Set(),
       selectedStepNodeId: null,
     });
 
@@ -177,15 +260,14 @@ export const useExecutionStore = create<ExecutionState>((set, get) => ({
       es.addEventListener(name, (raw) => {
         try {
           const payload = JSON.parse((raw as MessageEvent).data) as SSEEventPayload;
-          get().applyEvent(payload);
+          get().enqueueEvent(payload);
         } catch {
           // ignore malformed event
         }
       });
     }
     es.onerror = () => {
-      // Keep UI responsive; stream closes normally after finished event
-      if (get().isRunning && es.readyState === EventSource.CLOSED) {
+      if (get().isRunning && es.readyState === EventSource.CLOSED && eventQueue.length === 0) {
         set({ isRunning: false, eventSource: null });
       }
     };

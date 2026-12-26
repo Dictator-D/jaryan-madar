@@ -51,7 +51,7 @@ export const useUIStore = create<UIState>((set) => ({
   inspectorTab: 'config',
   nodePickerOpen: false,
   aiArchitectOpen: false,
-  consoleOpen: true,
+  consoleOpen: false,
   consoleHeight: 240,
   diagnosisTarget: null,
   toasts: [],

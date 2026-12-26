@@ -18,6 +18,7 @@ const CRED_TYPES: CredentialType[] = [
   'discord_bot',
   'smtp',
   'ai_key',
+  'google_oauth',
   'custom',
 ];
 

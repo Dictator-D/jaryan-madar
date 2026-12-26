@@ -1,9 +1,20 @@
 @keyframes edge-flow-dash {
   from {
-    stroke-dashoffset: 28;
+    stroke-dashoffset: 36;
   }
   to {
     stroke-dashoffset: 0;
+  }
+}
+
+@keyframes edge-spark-trail {
+  from {
+    stroke-dashoffset: 120;
+    opacity: 0.95;
+  }
+  to {
+    stroke-dashoffset: -120;
+    opacity: 0.2;
   }
 }
 
@@ -19,6 +30,20 @@
   }
 }
 
+@keyframes glass-sheen-slide {
+  0% {
+    transform: translateX(-120%) skewX(-18deg);
+    opacity: 0;
+  }
+  30% {
+    opacity: 0.55;
+  }
+  100% {
+    transform: translateX(220%) skewX(-18deg);
+    opacity: 0;
+  }
+}
+
 @keyframes subtle-pulse-dot {
   0%, 100% {
     opacity: 1;
@@ -28,33 +53,110 @@
   }
 }
 
-.edge-running-path {
-  stroke-dasharray: 8 6;
-  animation: edge-flow-dash 0.75s linear infinite;
+/* Liquid Glass Capsule Dock */
+.liquid-glass-dock {
+  background: linear-gradient(
+    180deg,
+    rgba(25, 28, 36, 0.78) 0%,
+    rgba(16, 18, 23, 0.82) 100%
+  );
+  backdrop-filter: blur(22px) saturate(165%);
+  -webkit-backdrop-filter: blur(22px) saturate(165%);
+  border: 1px solid rgba(255, 255, 255, 0.085);
+  box-shadow:
+    0 12px 32px rgba(0, 0, 0, 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.35);
 }
 
-.node-running-ring {
-  position: relative;
+.liquid-glass-capsule {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.115) 0%,
+    rgba(255, 255, 255, 0.045) 55%,
+    rgba(255, 255, 255, 0.075) 100%
+  );
+  backdrop-filter: blur(16px) saturate(160%);
+  -webkit-backdrop-filter: blur(16px) saturate(160%);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.24),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.05),
+    0 4px 12px rgba(0, 0, 0, 0.28);
+  overflow: hidden;
 }
 
-.node-running-ring::before {
+.liquid-glass-capsule::after {
   content: '';
   position: absolute;
-  inset: -1.5px;
-  border-radius: 15px;
+  inset: 0;
+  width: 55%;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(255, 255, 255, 0.22),
+    transparent
+  );
+  animation: glass-sheen-slide 720ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  pointer-events: none;
+}
+
+/* Electric Wire & Lamp Node Illumination */
+.edge-running-path {
+  stroke-dasharray: 9 7;
+  animation: edge-flow-dash 0.8s linear infinite;
+}
+
+.edge-electric-surge {
+  stroke-dasharray: 48 220;
+  animation: edge-spark-trail 520ms cubic-bezier(0.4, 0, 0.2, 1) forwards;
+}
+
+.node-lamp-lit {
+  position: relative;
+  border-color: rgba(255, 244, 214, 0.82) !important;
+  box-shadow:
+    0 0 0 1px rgba(255, 246, 224, 0.55),
+    0 0 22px rgba(229, 169, 59, 0.34),
+    0 0 42px rgba(255, 255, 255, 0.08);
+  background: linear-gradient(
+    180deg,
+    rgba(36, 38, 46, 0.98) 0%,
+    #1A1D24 100%
+  ) !important;
+}
+
+.node-lamp-lit::before {
+  content: '';
+  position: absolute;
+  inset: -2px;
+  border-radius: 16px;
   padding: 1.5px;
   background: linear-gradient(
     90deg,
-    rgba(229, 169, 59, 0.2),
+    rgba(255, 255, 255, 0.18),
+    #FFF7E0,
     #E5A93B,
-    rgba(229, 169, 59, 0.2)
+    rgba(255, 255, 255, 0.18)
   );
-  background-size: 220% 220%;
-  animation: border-sweep 1.6s ease infinite;
+  background-size: 240% 240%;
+  animation: border-sweep 1.2s ease infinite;
   -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
   -webkit-mask-composite: xor;
   mask-composite: exclude;
   pointer-events: none;
+}
+
+.node-lamp-success {
+  box-shadow:
+    0 0 0 1px rgba(47, 179, 128, 0.32),
+    0 0 16px rgba(47, 179, 128, 0.14);
+}
+
+.node-lamp-error {
+  box-shadow:
+    0 0 0 1px rgba(224, 82, 82, 0.38),
+    0 0 16px rgba(224, 82, 82, 0.16);
 }
 
 .status-dot-pulse {
@@ -67,7 +169,9 @@
 
 @media (prefers-reduced-motion: reduce) {
   .edge-running-path,
-  .node-running-ring::before,
+  .edge-electric-surge,
+  .node-lamp-lit::before,
+  .liquid-glass-capsule::after,
   .status-dot-pulse {
     animation: none !important;
   }

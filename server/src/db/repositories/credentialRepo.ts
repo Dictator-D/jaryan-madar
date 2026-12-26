@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import type { CredentialDTO, CredentialType } from '@jaryan-madar/shared';
 import { getDb } from '../connection.js';
+import { supabaseSync } from '../adapter.js';
 import { decryptSecret, encryptSecret } from '../../services/cryptoService.js';
 
 interface CredentialRow {
@@ -124,6 +125,21 @@ export const credentialRepo = {
       now,
       now
     );
+    supabaseSync.upsert(
+      'credentials',
+      {
+        id,
+        name: input.name,
+        type: input.type,
+        metadata_json: input.metadata || {},
+        encrypted_secret: enc.ciphertext,
+        iv: enc.iv,
+        auth_tag: enc.authTag,
+        created_at: now,
+        updated_at: now,
+      },
+      'id'
+    );
     return this.getPublicById(id)!;
   },
 
@@ -151,6 +167,7 @@ export const credentialRepo = {
       encIv = enc.iv;
       encTag = enc.authTag;
     }
+    const nextMeta = patch.metadata ?? (JSON.parse(row.metadata_json || '{}') as Record<string, string>);
     db.prepare(
       `UPDATE credentials
        SET name = ?, type = ?, metadata_json = ?, encrypted_secret = ?, iv = ?, auth_tag = ?, updated_at = ?
@@ -158,12 +175,27 @@ export const credentialRepo = {
     ).run(
       patch.name ?? row.name,
       patch.type ?? row.type,
-      JSON.stringify(patch.metadata ?? JSON.parse(row.metadata_json || '{}')),
+      JSON.stringify(nextMeta),
       encCipher,
       encIv,
       encTag,
       now,
       id
+    );
+    supabaseSync.upsert(
+      'credentials',
+      {
+        id,
+        name: patch.name ?? row.name,
+        type: patch.type ?? row.type,
+        metadata_json: nextMeta,
+        encrypted_secret: encCipher,
+        iv: encIv,
+        auth_tag: encTag,
+        created_at: row.created_at,
+        updated_at: now,
+      },
+      'id'
     );
     return this.getPublicById(id);
   },
@@ -171,6 +203,7 @@ export const credentialRepo = {
   delete(id: string): boolean {
     const db = getDb();
     const info = db.prepare('DELETE FROM credentials WHERE id = ?').run(id);
+    if (info.changes > 0) supabaseSync.deleteBy('credentials', 'id', id);
     return info.changes > 0;
   },
 

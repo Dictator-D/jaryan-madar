@@ -17,6 +17,7 @@ import type {
   WorkflowNodeDTO,
   WorkflowNodeData,
 } from '@jaryan-madar/shared';
+import { playSnap } from '../utils/sound.ts';
 
 export type RFWorkflowNode = Node<WorkflowNodeData & Record<string, unknown>, 'workflowNode'>;
 export type RFWorkflowEdge = Edge;
@@ -183,6 +184,7 @@ export const useCanvasStore = create<CanvasState>((set, get) => ({
 
   onConnect: (conn) => {
     get().pushSnapshot();
+    playSnap();
     set((s) => ({
       edges: addEdge(
         {
@@ -200,6 +202,7 @@ export const useCanvasStore = create<CanvasState>((set, get) => ({
 
   addNodeFromCatalog: (entry, position) => {
     get().pushSnapshot();
+    playSnap();
     const { nodes } = get();
     const id = `node_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 5)}`;
     const xOffset = position?.x ?? (nodes.length ? Math.max(...nodes.map((n) => n.position.x)) + 290 : 100);

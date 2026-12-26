@@ -155,6 +155,14 @@ docker run -d --name jaryan-madar \
   jaryan-madar
 ```
 
+### ۳. اتصال پایگاه داده Supabase (PostgreSQL)
+برای ذخیره‌سازی ماندگار ابری (workflows، کلیدهای رمزنگاری‌شده، تاریخچه، KV و سشن‌های مرورگر مجازی):
+1. یک پروژه در Supabase بسازید و محتوای فایل [`supabase/schema.sql`](./supabase/schema.sql) را در **SQL Editor** اجرا کنید.
+2. دو متغیر زیر را در محیط سرور (`.env` یا داشبورد Render/Docker) قرار دهید:
+   - `SUPABASE_URL`
+   - `SUPABASE_SERVICE_ROLE_KEY` *(فقط روی بک‌اند؛ هرگز در مرورگر یا گیت قرار ندهید)*
+3. در صورت تنظیم نبودن این دو متغیر، سرور به‌صورت خودکار روی `SQLite` محلی اجرا می‌شود.
+
 ---
 
 ## امنیت

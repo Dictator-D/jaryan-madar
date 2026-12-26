@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import type { WorkflowDTO, WorkflowNodeDTO, WorkflowEdgeDTO, ExecutionStatus } from '@jaryan-madar/shared';
 import { getDb } from '../connection.js';
+import { supabaseSync } from '../adapter.js';
 
 interface WorkflowRow {
   id: string;
@@ -96,7 +97,23 @@ export const workflowRepo = {
       now,
       now
     );
-    return this.getById(id)!;
+    const created = this.getById(id)!;
+    supabaseSync.upsert(
+      'workflows',
+      {
+        id: created.id,
+        name: created.name,
+        description: created.description,
+        active: created.active,
+        nodes_json: created.nodes,
+        edges_json: created.edges,
+        webhook_id: created.webhookId ?? null,
+        created_at: created.createdAt,
+        updated_at: created.updatedAt,
+      },
+      'id'
+    );
+    return created;
   },
 
   update(
@@ -126,12 +143,29 @@ export const workflowRepo = {
       now,
       id
     );
-    return this.getById(id);
+    const updated = this.getById(id)!;
+    supabaseSync.upsert(
+      'workflows',
+      {
+        id: updated.id,
+        name: updated.name,
+        description: updated.description,
+        active: updated.active,
+        nodes_json: updated.nodes,
+        edges_json: updated.edges,
+        webhook_id: updated.webhookId ?? null,
+        created_at: updated.createdAt,
+        updated_at: updated.updatedAt,
+      },
+      'id'
+    );
+    return updated;
   },
 
   delete(id: string): boolean {
     const db = getDb();
     const info = db.prepare('DELETE FROM workflows WHERE id = ?').run(id);
+    if (info.changes > 0) supabaseSync.deleteBy('workflows', 'id', id);
     return info.changes > 0;
   },
 

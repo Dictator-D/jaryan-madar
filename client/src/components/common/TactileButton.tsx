@@ -27,7 +27,8 @@ export function TactileButton({
       transition={SPRING_TACTILE}
       disabled={disabled}
       className={clsx(
-        'inline-flex items-center justify-center gap-2 font-medium whitespace-nowrap transition-colors select-none disabled:opacity-45 disabled:cursor-not-allowed',
+        !className?.includes('hidden') && 'inline-flex',
+        'items-center justify-center gap-2 font-medium whitespace-nowrap transition-colors select-none disabled:opacity-45 disabled:cursor-not-allowed',
         variant === 'primary' &&
           'bg-[#E85D3F] hover:bg-[#F06E52] active:bg-[#CC4B2F] text-[#F3F4F6] border border-transparent',
         variant === 'secondary' &&
